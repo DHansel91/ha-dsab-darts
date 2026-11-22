@@ -43,6 +43,13 @@ def _next_round(data: LeagueData) -> list[Match]:
     return [m for m in data.matches if m.round_name == nxt.round_name]
 
 
+def _current_round(data: LeagueData) -> list[Match]:
+    cur = data.current_match(None, dt_util.utcnow())
+    if cur is None:
+        return []
+    return [m for m in data.matches if m.round_name == cur.round_name]
+
+
 def _last_round(data: LeagueData) -> list[Match]:
     last = data.last_match(None)
     if last is None:
@@ -126,6 +133,17 @@ LEAGUE_SENSORS: tuple[DartsSensorDescription, ...] = (
         },
     ),
     DartsSensorDescription(
+        key="aktueller_spieltag",
+        translation_key="current_round",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:calendar-today",
+        value_fn=lambda d, t: _first_planned(_current_round(d)),
+        attr_fn=lambda d, t: {
+            "spieltag": (r[0].round_name if (r := _current_round(d)) else None),
+            "spiele": [m.as_dict() for m in _current_round(d)],
+        },
+    ),
+    DartsSensorDescription(
         key="letzter_spieltag",
         translation_key="last_round",
         icon="mdi:scoreboard",
@@ -171,6 +189,17 @@ TEAM_SENSORS: tuple[DartsSensorDescription, ...] = (
             m.planned if (m := d.next_match(t, dt_util.utcnow())) else None
         ),
         attr_fn=lambda d, t: _match_attrs(d.next_match(t, dt_util.utcnow()), t, d),
+    ),
+    DartsSensorDescription(
+        key="aktuelles_spiel",
+        translation_key="current_match",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:bullseye-arrow",
+        team_only=True,
+        value_fn=lambda d, t: (
+            m.planned if (m := d.current_match(t, dt_util.utcnow())) else None
+        ),
+        attr_fn=lambda d, t: _match_attrs(d.current_match(t, dt_util.utcnow()), t, d),
     ),
     DartsSensorDescription(
         key="letztes_ergebnis",

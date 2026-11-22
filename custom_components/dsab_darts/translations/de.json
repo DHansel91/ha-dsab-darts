@@ -53,11 +53,13 @@
     "sensor": {
       "leader": { "name": "Tabellenführer" },
       "next_round": { "name": "Nächster Spieltag" },
+      "current_round": { "name": "Aktueller Spieltag" },
       "last_round": { "name": "Letzter Spieltag" },
       "top_player": { "name": "Bester Spieler" },
       "placement": { "name": "Tabellenplatz" },
       "points": { "name": "Punkte" },
       "next_match": { "name": "Nächstes Spiel" },
+      "current_match": { "name": "Aktuelles Spiel" },
       "last_result": { "name": "Letztes Ergebnis" },
       "team_players": { "name": "Spielerstatistik" }
     },

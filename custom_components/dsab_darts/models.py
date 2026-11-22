@@ -6,10 +6,12 @@ Bewusst ohne Home-Assistant-Imports, damit die Parser separat testbar sind.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 STATUS_FINISHED = "FINISH"
+# So lange gilt ein angepfiffenes, noch nicht beendetes Spiel als "aktuell"
+CURRENT_WINDOW = timedelta(hours=6)
 
 
 def parse_datetime(value: str | None) -> datetime | None:
@@ -287,6 +289,23 @@ class LeagueData:
             if not m.finished and not m.bye and m.planned and m.planned >= now
         ]
         return min(upcoming, key=lambda m: m.planned, default=None)
+
+    def current_match(
+        self,
+        participant_id: int | None,
+        now: datetime,
+        window: timedelta = CURRENT_WINDOW,
+    ) -> Match | None:
+        """Laufendes Spiel: angepfiffen, aber noch nicht beendet (max. `window` lang)."""
+        running = [
+            m
+            for m in self.matches_for(participant_id)
+            if not m.finished
+            and not m.bye
+            and m.planned
+            and m.planned <= now < m.planned + window
+        ]
+        return max(running, key=lambda m: m.planned, default=None)
 
     def last_match(self, participant_id: int | None) -> Match | None:
         played = [

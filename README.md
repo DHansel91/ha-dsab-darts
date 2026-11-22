@@ -81,6 +81,7 @@ Pro Eintrag wird ein Gerät (Dienst) mit folgenden Entitäten angelegt.
 |---|---|---|
 | Tabellenführer | Teamname | `liga`, `saison`, `region`, `tabelle` (komplette Tabelle) |
 | Nächster Spieltag | Zeitpunkt | `spieltag`, `spiele` |
+| Aktueller Spieltag | Anwurf des laufenden Spieltags (sonst leer) | `spieltag`, `spiele` mit Zwischenständen |
 | Letzter Spieltag | Name des Spieltags | `spiele` mit Ergebnissen |
 | Bester Spieler | Spielername | `spieler` (Top 10) |
 | Kalender „Spiele“ | an während eines Spiels | alle Spiele inkl. Spiellokal |
@@ -92,6 +93,7 @@ Pro Eintrag wird ein Gerät (Dienst) mit folgenden Entitäten angelegt.
 | Tabellenplatz | Platz | Punkte, Sets, Legs, Bilanz |
 | Punkte | Punkte | – |
 | Nächstes Spiel | Zeitpunkt | `gegner`, `heimspiel`, `spiellokal`, `adresse`, `gegner_platz` |
+| Aktuelles Spiel | Anwurf des laufenden Spiels (sonst leer) | wie „Nächstes Spiel“ plus `ergebnis`, `legs` |
 | Letztes Ergebnis | z. B. `11:9` (eigene Sets zuerst) | `gegner`, `ausgang`, `legs` |
 | Spielerstatistik | Anzahl Spieler | `spieler` des eigenen Teams |
 
@@ -121,8 +123,8 @@ Ohne `entity` nimmt die Card die erste eingerichtete Liga.
 | Ansicht | Inhalt |
 |---|---|
 | **Tabelle** | Ligatabelle mit Bilanz, Sets und Punkten; umschaltbar auf die Spielerrangliste (Top 10). Das eigene Team ist hervorgehoben. |
-| **Spieltag** | Letzter und nächster Spieltag mit allen Paarungen, Ergebnissen, Legs und Spiellokal (Link zu Google Maps). Direkt nach einem Spieltag stehen die Ergebnisse vorne, sonst der kommende. |
-| **Team** | Platz, Punkte, Bilanz, Set- und Leg-Differenz, nächstes Spiel mit Countdown, letztes Ergebnis und die Spielerstatistik des Teams nach Siegquote. Nur mit gewähltem Team. |
+| **Spieltag** | Letzter, aktueller und nächster Spieltag mit allen Paarungen, Ergebnissen, Legs und Spiellokal (Link zu Google Maps). Läuft gerade ein Spieltag, steht er vorne; direkt danach die Ergebnisse, sonst der kommende. |
+| **Team** | Platz, Punkte, Bilanz, Set- und Leg-Differenz, laufendes Spiel (LIVE), nächstes Spiel mit Countdown, letztes Ergebnis und die Spielerstatistik des Teams nach Siegquote. Nur mit gewähltem Team. |
 
 ## Beispiele
 

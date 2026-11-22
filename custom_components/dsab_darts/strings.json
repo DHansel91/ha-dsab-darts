@@ -53,11 +53,13 @@
     "sensor": {
       "leader": { "name": "League leader" },
       "next_round": { "name": "Next match day" },
+      "current_round": { "name": "Current match day" },
       "last_round": { "name": "Last match day" },
       "top_player": { "name": "Top player" },
       "placement": { "name": "Placement" },
       "points": { "name": "Points" },
       "next_match": { "name": "Next match" },
+      "current_match": { "name": "Current match" },
       "last_result": { "name": "Last result" },
       "team_players": { "name": "Player statistics" }
     },

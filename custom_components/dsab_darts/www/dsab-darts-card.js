@@ -1,7 +1,7 @@
 /**
  * DSAB Dartliga Card – Lovelace-Card für die Integration dsab_darts.
  *
- * Ansichten: Tabelle (Teams / Spieler), Spieltag (letzter / nächster), Team.
+ * Ansichten: Tabelle (Teams / Spieler), Spieltag (letzter / aktueller / nächster), Team.
  * Wird von der Integration automatisch registriert, keine Ressource nötig.
  *
  *   type: custom:dsab-darts-card
@@ -11,7 +11,7 @@
  *   title: Meine Liga                             # optional
  */
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.0";
 const DOMAIN = "dsab_darts";
 
 const VIEWS = {
@@ -24,11 +24,13 @@ const VIEWS = {
 const ROLES = {
   leader: ["tabellenfuhrer", "league_leader"],
   next_round: ["nachster_spieltag", "next_match_day"],
+  current_round: ["aktueller_spieltag", "current_match_day"],
   last_round: ["letzter_spieltag", "last_match_day"],
   top_player: ["bester_spieler", "top_player"],
   placement: ["tabellenplatz", "placement"],
   points: ["punkte", "points"],
   next_match: ["nachstes_spiel", "next_match"],
+  current_match: ["aktuelles_spiel", "current_match"],
   last_result: ["letztes_ergebnis", "last_result"],
   team_players: ["spielerstatistik", "player_statistics"],
   matches: ["spiele", "matches"],
@@ -57,6 +59,7 @@ class DsabDartsCard extends HTMLElement {
     this._view = null;
     this._tableMode = "teams";
     this._roundMode = null;
+    this._roundModeUser = false;
     this._lastStates = null;
   }
 
@@ -238,7 +241,7 @@ class DsabDartsCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-table]").forEach((b) =>
       b.addEventListener("click", () => { this._tableMode = b.dataset.table; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-round]").forEach((b) =>
-      b.addEventListener("click", () => { this._roundMode = b.dataset.round; this._render(); }));
+      b.addEventListener("click", () => { this._roundMode = b.dataset.round; this._roundModeUser = true; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-more]").forEach((b) =>
       b.addEventListener("click", () => this._moreInfo(b.dataset.more)));
   }
@@ -308,11 +311,16 @@ class DsabDartsCard extends HTMLElement {
 
   _renderRound() {
     const next = this._state("next_round");
+    const current = this._state("current_round");
     const last = this._state("last_round");
     const nextGames = next?.attributes?.spiele ?? [];
+    const currentGames = current?.attributes?.spiele ?? [];
     const lastGames = last?.attributes?.spiele ?? [];
 
-    if (!this._roundMode) {
+    if (currentGames.length && !this._roundModeUser) {
+      // Läuft gerade ein Spieltag, steht er vorne (bis man selbst umschaltet)
+      this._roundMode = "current";
+    } else if (!this._roundMode || (this._roundMode === "current" && !currentGames.length && !this._roundModeUser)) {
       // Direkt nach einem Spieltag (bis 3 Tage) die Ergebnisse zeigen, sonst den nächsten
       const lastDate = lastGames[0]?.termin;
       const recent = lastDate && Date.now() - Date.parse(lastDate) < 3 * 86400000;
@@ -321,19 +329,22 @@ class DsabDartsCard extends HTMLElement {
 
     const options = [];
     if (lastGames.length) options.push(["last", `Letzter · ${last.attributes.spiele[0].spieltag}`]);
+    if (currentGames.length) options.push(["current", `Aktuell · ${current.attributes.spieltag}`]);
     if (nextGames.length) options.push(["next", `Nächster · ${next.attributes.spieltag}`]);
     if (!options.length) return this._notice("Kein Spieltag geplant.");
     if (!options.some(([v]) => v === this._roundMode)) this._roundMode = options[0][0];
 
-    const games = this._roundMode === "next" ? nextGames : lastGames;
+    const mode = this._roundMode;
+    const games = mode === "next" ? nextGames : mode === "current" ? currentGames : lastGames;
     const own = this._ownTeam;
     const when = games[0]?.termin;
+    const role = { next: "next_round", current: "current_round", last: "last_round" }[mode];
 
-    return `${options.length > 1 ? this._segment("round", this._roundMode, options) : ""}
-      <div class="round-head" data-more="${this._roundMode === "next" ? "next_round" : "last_round"}">
+    return `${options.length > 1 ? this._segment("round", mode, options) : ""}
+      <div class="round-head" data-more="${role}">
         <ha-icon icon="mdi:calendar-clock"></ha-icon>
         <span>${esc(this._date(when))}, ${esc(this._time(when))} Uhr</span>
-        <span class="chip">${esc(this._relative(when))}</span>
+        <span class="chip">${mode === "current" ? "läuft" : esc(this._relative(when))}</span>
       </div>
       <div class="matches">${games.map((g) => this._matchRow(g, own)).join("")}</div>`;
   }
@@ -367,6 +378,7 @@ class DsabDartsCard extends HTMLElement {
     }
     const p = place.attributes;
     const next = this._state("next_match");
+    const current = this._state("current_match");
     const last = this._state("last_result");
     const players = [...(this._state("team_players")?.attributes?.spieler ?? [])]
       .sort((a, b) => b.siege / (b.spiele || 1) - a.siege / (a.spiele || 1) || b.spiele - a.spiele);
@@ -396,6 +408,23 @@ class DsabDartsCard extends HTMLElement {
         </div>`
       : `<div class="box muted">Kein weiteres Spiel geplant.</div>`;
 
+    const c = current?.attributes ?? {};
+    const currentBox = current && c.gegner && !["unknown", "unavailable"].includes(current.state)
+      ? `<div class="box current" data-more="current_match">
+          <div class="box-title"><span class="live-dot">LIVE</span>Aktuelles Spiel
+            <span class="chip">seit ${esc(this._time(current.state))} Uhr</span></div>
+          <div class="versus">
+            <span class="badge ${c.heimspiel ? "home" : "away"}">${c.heimspiel ? "Heim" : "Auswärts"}</span>
+            ${c.ergebnis ? `<span class="big-score live">${esc(c.ergebnis)}</span>` : ""}
+            <span class="opp">vs. ${esc(c.gegner)}</span>
+            ${c.gegner_platz ? `<span class="muted">(${c.gegner_platz}.)</span>` : ""}
+          </div>
+          <div class="muted">${esc(c.spieltag ?? "")} · ${esc(this._date(current.state))}, ${esc(this._time(current.state))} Uhr${c.legs ? ` · Legs ${esc(c.legs)}` : ""}</div>
+          ${c.adresse ? `<a class="venue" href="${mapsUrl(c.adresse)}" target="_blank" rel="noopener">
+            <ha-icon icon="mdi:map-marker-outline"></ha-icon><span>${esc(c.adresse)}</span></a>` : ""}
+        </div>`
+      : "";
+
     const l = last?.attributes ?? {};
     const out = OUTCOME[l.ausgang];
     const lastBox = last && l.gegner
@@ -424,7 +453,7 @@ class DsabDartsCard extends HTMLElement {
         </table>`
       : "";
 
-    return `${stats}<div class="boxes">${nextBox}${lastBox}</div>${playerTable}`;
+    return `${stats}<div class="boxes">${currentBox}${nextBox}${lastBox}</div>${playerTable}`;
   }
 }
 
@@ -505,6 +534,8 @@ const STYLES = `
   .box-title ha-icon { --mdc-icon-size: 16px; }
   .box-title .badge { margin-left: auto; }
   .box-title .chip { text-transform: none; letter-spacing: 0; font-size: 0.9em; }
+  .box.current { grid-column: 1 / -1; border-color: var(--dsab-loss); }
+  .big-score.live { color: var(--dsab-loss); }
   .versus { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .opp { font-weight: 500; }
   .badge { font-size: 0.72em; font-weight: 600; padding: 2px 8px; border-radius: 10px; text-transform: none;

@@ -140,6 +140,10 @@ async def test_team_entities(
     # Spiellokal aus Teamdaten ergänzt (Heimteam Don Promillo´s)
     assert "Rothenstadt" in nxt.attributes["spiellokal"]
 
+    # kein Spiel läuft gerade
+    assert by_suffix("_current_match").state == "unknown"
+    assert by_suffix("_current_match_day").state == "unknown"
+
     last = by_suffix("_last_result")
     assert last.state == "11:9"
     assert last.attributes["ausgang"] == "sieg"
@@ -168,3 +172,26 @@ async def test_league_only_has_no_team_sensors(
     ids = [s.entity_id for s in hass.states.async_all()]
     assert not any(i.endswith("_placement") for i in ids)
     assert any(i.endswith("_league_leader") for i in ids)
+
+
+@pytest.mark.freeze_time("2026-11-07 20:00:00+00:00")
+async def test_current_match_during_game(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    mock_api(aioclient_mock)
+    entry = _entry(str(TEAM_MEXIKANER))
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    states = {s.entity_id: s for s in hass.states.async_all()}
+    by_suffix = lambda suffix: next(s for eid, s in states.items() if eid.endswith(suffix))
+
+    # Anwurf 19:00 UTC, eine Stunde später läuft das Spiel noch
+    current = by_suffix("_current_match")
+    assert current.state == "2026-11-07T19:00:00+00:00"
+    assert current.attributes["gegner"] == "Don Promillo´s IV e.V."
+    assert by_suffix("_current_match_day").attributes["spieltag"] == "Spieltag 4"
+    # das laufende Spiel ist nicht mehr das nächste, das letzte Ergebnis bleibt
+    assert by_suffix("_next_match").state != current.state
+    assert by_suffix("_last_result").state == "11:9"

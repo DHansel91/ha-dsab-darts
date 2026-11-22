@@ -102,12 +102,7 @@ class DartsCoordinator(DataUpdateCoordinator[LeagueData]):
     def _adjust_interval(self, data: LeagueData) -> None:
         """Während eines laufenden Spieltags öfter abfragen."""
         now = dt_util.utcnow()
-        live = any(
-            not m.finished
-            and m.planned is not None
-            and m.planned <= now <= m.planned + MATCHDAY_WINDOW
-            for m in data.matches_for(self.team_id)
-        )
+        live = data.current_match(self.team_id, now, MATCHDAY_WINDOW) is not None
         self.update_interval = (
             min(MATCHDAY_SCAN_INTERVAL, self._normal_interval)
             if live

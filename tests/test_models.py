@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from custom_components.dsab_darts.models import (
     LeagueData,
@@ -80,6 +80,24 @@ def test_next_match() -> None:
     assert nxt.score is None
     # nach dem Termin gibt es kein nächstes Spiel mehr
     assert league.next_match(TEAM_MEXIKANER, datetime(2027, 1, 1, tzinfo=timezone.utc)) is None
+
+
+def test_current_match() -> None:
+    league = _league()
+    nxt = league.next_match(TEAM_MEXIKANER, NOW)
+    # vor dem Anwurf: noch kein aktuelles Spiel
+    assert league.current_match(TEAM_MEXIKANER, nxt.planned - timedelta(minutes=1)) is None
+    # nach dem Anwurf: aktuell, und als nächstes Spiel gilt schon das danach
+    during = nxt.planned + timedelta(hours=1)
+    cur = league.current_match(TEAM_MEXIKANER, during)
+    assert cur is nxt
+    assert league.next_match(TEAM_MEXIKANER, during) is not cur
+    assert league.current_match(None, during).round_name == nxt.round_name
+    # ohne Ergebnis nach 6 Stunden nicht mehr aktuell
+    assert league.current_match(TEAM_MEXIKANER, nxt.planned + timedelta(hours=6)) is None
+    # beendete Spiele sind nie aktuell
+    last = league.last_match(TEAM_MEXIKANER)
+    assert league.current_match(TEAM_MEXIKANER, last.planned + timedelta(hours=1)) is None
 
 
 def test_players() -> None:
